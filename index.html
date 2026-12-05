@@ -1,0 +1,1117 @@
+<!DOCTYPE html>
+<html lang="fil">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NEON CHAT VR — Password Protected Chat, Delete History &amp; Link Publisher</title>
+<style>
+:root{
+  --bg:#060a14; --panel:rgba(13,20,38,.78); --panel2:rgba(20,30,56,.6);
+  --neon:#00f0ff; --neon2:#b26bff; --hot:#ff4d9d; --ok:#31f2a7; --warn:#ffd166; --danger:#ff5b6e;
+  --txt:#e8f0ff; --dim:#8fa3c8; --line:rgba(0,240,255,.18);
+  --rad:16px; --rad2:12px;
+}
+*{box-sizing:border-box; margin:0; padding:0}
+html,body{height:100%}
+body{
+  font-family:'Segoe UI',system-ui,-apple-system,Roboto,'Noto Sans',sans-serif;
+  color:var(--txt); background:var(--bg); overflow-x:hidden;
+  background-image:
+    radial-gradient(900px 500px at 85% -10%, rgba(178,107,255,.16), transparent 60%),
+    radial-gradient(800px 500px at -10% 110%, rgba(0,240,255,.14), transparent 60%),
+    radial-gradient(600px 400px at 50% 120%, rgba(255,77,157,.10), transparent 60%);
+}
+/* animated VR grid floor */
+body::before{
+  content:""; position:fixed; inset:0; pointer-events:none; z-index:0; opacity:.35;
+  background:
+    linear-gradient(rgba(0,240,255,.10) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0,240,255,.10) 1px, transparent 1px);
+  background-size:44px 44px;
+  transform:perspective(600px) rotateX(28deg) translateY(18%) scale(1.6);
+  transform-origin:50% 100%;
+  animation:gridmove 14s linear infinite;
+}
+@keyframes gridmove{from{background-position:0 0,0 0}to{background-position:0 44px,44px 0}}
+body::after{
+  content:""; position:fixed; inset:0; pointer-events:none; z-index:0;
+  background:repeating-linear-gradient(0deg, rgba(0,0,0,.10) 0 2px, transparent 2px 4px);
+  opacity:.25; mix-blend-mode:overlay;
+}
+.wrap{position:relative; z-index:2; max-width:1280px; margin:0 auto; padding:clamp(10px,2vw,22px); display:flex; flex-direction:column; gap:14px; min-height:100vh}
+/* ---------- header ---------- */
+header{
+  display:flex; align-items:center; gap:12px; flex-wrap:wrap;
+  padding:12px 16px; border-radius:var(--rad);
+  background:var(--panel); border:1px solid var(--line);
+  box-shadow:0 0 24px rgba(0,240,255,.10), inset 0 0 18px rgba(0,240,255,.05);
+  backdrop-filter:blur(8px);
+}
+.logo{display:flex; align-items:center; gap:10px; min-width:0}
+.logo .cube{
+  width:38px; height:38px; flex:none; border-radius:10px; display:grid; place-items:center; font-size:20px;
+  background:linear-gradient(135deg, rgba(0,240,255,.25), rgba(178,107,255,.25));
+  border:1px solid var(--line); box-shadow:0 0 14px rgba(0,240,255,.35); animation:float 4s ease-in-out infinite;
+}
+@keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+.logo h1{font-size:clamp(1rem,2.4vw,1.35rem); letter-spacing:.12em; background:linear-gradient(90deg,var(--neon),var(--neon2),var(--hot)); -webkit-background-clip:text; background-clip:text; color:transparent; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.logo small{display:block; color:var(--dim); font-size:.68rem; letter-spacing:.22em; text-transform:uppercase}
+.hdr-right{margin-left:auto; display:flex; align-items:center; gap:8px; flex-wrap:wrap}
+.pill{display:inline-flex; align-items:center; gap:7px; font-size:.74rem; color:var(--dim); border:1px solid var(--line); border-radius:999px; padding:6px 12px; background:var(--panel2)}
+.dot{width:8px; height:8px; border-radius:50%; background:var(--ok); box-shadow:0 0 8px var(--ok); animation:pulse 1.6s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+#autosaveDot.saved-flash{background:var(--neon); box-shadow:0 0 12px var(--neon)}
+/* ---------- buttons ---------- */
+.btn{
+  cursor:pointer; border:1px solid var(--line); border-radius:10px; color:var(--txt);
+  background:var(--panel2); padding:9px 14px; font-size:.86rem; font-weight:600; letter-spacing:.02em;
+  transition:transform .15s, box-shadow .15s, background .15s;
+  display:inline-flex; align-items:center; gap:7px; font-family:inherit;
+}
+.btn:hover{transform:translateY(-1px); box-shadow:0 0 14px rgba(0,240,255,.25)}
+.btn:active{transform:translateY(0)}
+.btn.primary{background:linear-gradient(135deg, rgba(0,240,255,.22), rgba(178,107,255,.22)); border-color:rgba(0,240,255,.45); box-shadow:0 0 14px rgba(0,240,255,.22)}
+.btn.ok{border-color:rgba(49,242,167,.5); box-shadow:0 0 12px rgba(49,242,167,.2)}
+.btn.danger{border-color:rgba(255,91,110,.55); color:#ffd7dc; box-shadow:0 0 12px rgba(255,91,110,.18)}
+.btn.ghost{background:transparent}
+.btn.icon{padding:8px 10px; font-size:.9rem}
+.btn:disabled{opacity:.45; cursor:not-allowed; transform:none; box-shadow:none}
+/* ---------- layout ---------- */
+main{display:grid; grid-template-columns:minmax(0,1fr) 350px; gap:14px; align-items:start; flex:1}
+@media (max-width:960px){ main{grid-template-columns:minmax(0,1fr)} aside{position:relative} }
+.glass{
+  background:var(--panel); border:1px solid var(--line); border-radius:var(--rad);
+  box-shadow:0 0 24px rgba(0,240,255,.08), inset 0 0 18px rgba(0,240,255,.04);
+  backdrop-filter:blur(8px); min-width:0;
+}
+.chat{display:flex; flex-direction:column; min-height:62vh; min-width:0; padding:14px; perspective:1200px}
+#tiltWrap{transition:transform .2s ease; transform-style:preserve-3d}
+.chat-head{display:flex; align-items:center; gap:10px; padding-bottom:10px; border-bottom:1px dashed var(--line); margin-bottom:10px; flex-wrap:wrap}
+.chat-head b{font-size:.95rem; letter-spacing:.06em}
+.blink{width:9px; height:9px; border-radius:50%; background:var(--ok); box-shadow:0 0 10px var(--ok); animation:pulse 1.4s infinite}
+.chat-head .hint{color:var(--dim); font-size:.72rem}
+/* ---------- messages ---------- */
+#msgs{flex:1; overflow-y:auto; padding:8px 4px; display:flex; flex-direction:column; gap:12px; scroll-behavior:smooth; max-height:58vh; min-height:300px}
+#msgs::-webkit-scrollbar{width:8px}
+#msgs::-webkit-scrollbar-thumb{background:rgba(0,240,255,.25); border-radius:8px}
+.msg{
+  max-width:86%; padding:11px 14px; border-radius:14px; font-size:.92rem; line-height:1.5;
+  cursor:pointer; position:relative; word-wrap:break-word; overflow-wrap:anywhere;
+  transition:transform .15s, box-shadow .15s;
+  animation:pop .25s ease;
+}
+@keyframes pop{from{opacity:0; transform:translateY(8px) scale(.97)}to{opacity:1; transform:none}}
+.msg:hover{transform:translateY(-2px)}
+.msg.user{align-self:flex-end; background:linear-gradient(135deg, rgba(0,240,255,.16), rgba(0,240,255,.07)); border:1px solid rgba(0,240,255,.4); border-bottom-right-radius:4px; box-shadow:0 0 14px rgba(0,240,255,.12)}
+.msg.ai{align-self:flex-start; background:linear-gradient(135deg, rgba(178,107,255,.16), rgba(178,107,255,.07)); border:1px solid rgba(178,107,255,.4); border-bottom-left-radius:4px; box-shadow:0 0 14px rgba(178,107,255,.12)}
+.msg.system{align-self:center; max-width:92%; font-size:.74rem; color:var(--dim); background:var(--panel2); border:1px dashed var(--line); border-radius:999px; padding:7px 14px; cursor:default; text-align:center}
+.msg .who{font-size:.66rem; letter-spacing:.14em; text-transform:uppercase; color:var(--dim); margin-bottom:4px; display:flex; gap:8px; align-items:center}
+.msg .who .t{margin-left:auto; letter-spacing:.02em; text-transform:none}
+.msg .banme{position:absolute; top:-9px; right:-9px; background:var(--danger); color:#fff; border-radius:50%; width:22px; height:22px; font-size:.68rem; display:none; place-items:center; box-shadow:0 0 10px rgba(255,91,110,.6)}
+.msg:hover .banme{display:grid}
+.msg-link{border:1px solid rgba(255,209,102,.45); background:linear-gradient(135deg, rgba(255,209,102,.12), rgba(255,209,102,.04))}
+.linkrow{display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-top:8px}
+.urlchip{font-size:.78rem; color:var(--warn); border:1px solid rgba(255,209,102,.4); background:rgba(255,209,102,.08); padding:4px 10px; border-radius:999px; text-decoration:none; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.urlchip:hover{text-decoration:underline}
+/* ---------- input ---------- */
+#chatForm{display:flex; gap:8px; margin-top:10px}
+#msgInput{
+  flex:1; min-width:0; background:rgba(6,10,20,.8); border:1px solid var(--line); color:var(--txt);
+  border-radius:12px; padding:12px 14px; font-size:.92rem; outline:none; font-family:inherit;
+}
+#msgInput:focus{border-color:var(--neon); box-shadow:0 0 14px rgba(0,240,255,.25)}
+#msgInput::placeholder{color:#5b6e93}
+.input-note{margin-top:8px; font-size:.7rem; color:var(--dim); display:flex; gap:6px; align-items:center; flex-wrap:wrap}
+.input-note b{color:var(--neon); font-weight:600}
+/* ---------- aside ---------- */
+aside{display:flex; flex-direction:column; gap:12px; padding:14px}
+.tabs{display:flex; gap:6px; flex-wrap:wrap}
+.tab{
+  flex:1; min-width:70px; text-align:center; cursor:pointer; padding:8px 6px; border-radius:10px;
+  font-size:.74rem; font-weight:700; letter-spacing:.04em; color:var(--dim);
+  border:1px solid transparent; background:transparent; font-family:inherit;
+}
+.tab.active{color:var(--txt); background:var(--panel2); border-color:var(--line); box-shadow:0 0 10px rgba(0,240,255,.15)}
+.panel{display:none; flex-direction:column; gap:10px; animation:pop .2s ease}
+.panel.active{display:flex}
+.panel h3{font-size:.8rem; letter-spacing:.14em; text-transform:uppercase; color:var(--dim); display:flex; align-items:center; gap:8px}
+.panel h3 .cnt{background:rgba(0,240,255,.15); color:var(--neon); border-radius:999px; padding:2px 9px; font-size:.7rem}
+.hist{display:flex; flex-direction:column; gap:8px; max-height:44vh; overflow-y:auto; padding-right:2px}
+.hist::-webkit-scrollbar{width:6px}
+.hist::-webkit-scrollbar-thumb{background:rgba(178,107,255,.3); border-radius:8px}
+.hitem{
+  display:flex; align-items:center; gap:9px; padding:9px 10px; border-radius:12px; font-size:.8rem;
+  background:var(--panel2); border:1px solid var(--line); animation:pop .2s ease;
+}
+.hitem .ico{flex:none; font-size:1rem}
+.hitem .meta{flex:1; min-width:0}
+.hitem .txt{white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.hitem .when{font-size:.64rem; color:var(--dim)}
+.hitem .del{flex:none}
+.hitem.locked{border-color:rgba(255,91,110,.4)}
+/* published cards */
+.pcard{padding:11px 12px; border-radius:12px; background:var(--panel2); border:1px solid rgba(255,209,102,.35); display:flex; flex-direction:column; gap:8px; animation:pop .2s ease}
+.pcard .top{display:flex; align-items:center; gap:8px; flex-wrap:wrap}
+.pcard .domain{font-weight:700; font-size:.86rem; color:var(--warn); word-break:break-all}
+.badge{font-size:.62rem; font-weight:800; letter-spacing:.08em; text-transform:uppercase; border-radius:999px; padding:3px 9px}
+.badge.game{background:rgba(49,242,167,.15); color:var(--ok); border:1px solid rgba(49,242,167,.4)}
+.badge.web{background:rgba(0,240,255,.12); color:var(--neon); border:1px solid rgba(0,240,255,.35)}
+.badge.lock{background:rgba(255,91,110,.15); color:var(--danger); border:1px solid rgba(255,91,110,.4)}
+.infin{display:grid; grid-template-columns:repeat(4,1fr); gap:6px}
+.infin div{background:rgba(255,255,255,.04); border:1px solid var(--line); border-radius:9px; text-align:center; padding:6px 2px; font-size:.62rem; color:var(--dim)}
+.infin b{display:block; font-size:1rem; color:var(--hot); text-shadow:0 0 10px rgba(255,77,157,.6); animation:glowp 2.4s infinite}
+@keyframes glowp{0%,100%{text-shadow:0 0 6px rgba(255,77,157,.5)}50%{text-shadow:0 0 16px rgba(255,77,157,.9)}}
+/* stats */
+.stats-grid{display:grid; grid-template-columns:repeat(2,1fr); gap:8px}
+.scard{background:var(--panel2); border:1px solid var(--line); border-radius:12px; padding:10px 12px}
+.scard b{font-size:1.3rem; display:block}
+.scard span{font-size:.66rem; color:var(--dim); letter-spacing:.08em; text-transform:uppercase}
+.scard.c1 b{color:var(--neon)} .scard.c2 b{color:var(--neon2)} .scard.c3 b{color:var(--ok)} .scard.c4 b{color:var(--hot)} .scard.c5 b{color:var(--warn)} .scard.c6 b{color:var(--danger)}
+.bar-wrap{margin-top:10px; display:flex; flex-direction:column; gap:7px}
+.bar-row{display:flex; align-items:center; gap:8px; font-size:.7rem; color:var(--dim)}
+.bar-row .lbl{width:88px; flex:none}
+.bar{flex:1; height:8px; background:rgba(255,255,255,.06); border-radius:99px; overflow:hidden}
+.bar i{display:block; height:100%; border-radius:99px; transition:width .4s ease}
+.events{display:flex; flex-direction:column; gap:6px; max-height:180px; overflow-y:auto; font-size:.72rem}
+.ev{padding:7px 9px; border-radius:9px; background:var(--panel2); border-left:3px solid var(--ok)}
+.ev.bad{border-left-color:var(--danger)}
+.ev .m{color:var(--dim); font-size:.64rem}
+.switchrow{display:flex; align-items:center; gap:9px; font-size:.76rem; color:var(--dim)}
+.switch{position:relative; width:40px; height:20px; flex:none; cursor:pointer}
+.switch input{opacity:0; width:0; height:0}
+.switch .sl{position:absolute; inset:0; background:rgba(255,255,255,.1); border-radius:99px; transition:.2s; border:1px solid var(--line)}
+.switch .sl::before{content:""; position:absolute; width:14px; height:14px; border-radius:50%; background:var(--dim); top:2px; left:2px; transition:.2s}
+.switch input:checked + .sl{background:rgba(0,240,255,.25)}
+.switch input:checked + .sl::before{transform:translateX(20px); background:var(--neon); box-shadow:0 0 8px var(--neon)}
+.privacy-note{font-size:.68rem; color:var(--dim); line-height:1.55; border:1px dashed var(--line); padding:9px 11px; border-radius:10px}
+/* ---------- modals ---------- */
+.overlay{
+  position:fixed; inset:0; z-index:50; display:none; place-items:center; padding:16px;
+  background:rgba(3,6,12,.7); backdrop-filter:blur(6px);
+}
+.overlay.show{display:grid; animation:pop .18s ease}
+.modal{
+  width:min(480px, 94vw); background:var(--panel); border:1px solid var(--line); border-radius:18px;
+  padding:22px; box-shadow:0 0 40px rgba(0,240,255,.2); backdrop-filter:blur(12px);
+}
+.modal h2{font-size:1.02rem; margin-bottom:10px; display:flex; gap:9px; align-items:center}
+.modal p{font-size:.88rem; color:var(--dim); line-height:1.6}
+.modal .preview{margin:10px 0; padding:10px 12px; border-radius:10px; background:rgba(255,255,255,.05); border:1px solid var(--line); font-size:.84rem; max-height:110px; overflow-y:auto; word-break:break-word}
+.modal .row{display:flex; gap:10px; margin-top:16px; flex-wrap:wrap}
+.modal .row .btn{flex:1; justify-content:center}
+#pwdInput{
+  width:100%; margin-top:12px; background:rgba(6,10,20,.85); border:1px solid var(--line); color:var(--txt);
+  border-radius:12px; padding:13px 44px 13px 14px; font-size:1rem; letter-spacing:.14em; outline:none; font-family:inherit;
+}
+#pwdInput:focus{border-color:var(--neon2); box-shadow:0 0 14px rgba(178,107,255,.3)}
+.pwd-wrap{position:relative}
+#pwdEye{position:absolute; right:8px; top:50%; transform:translateY(-50%); background:none; border:none; cursor:pointer; font-size:1rem; padding:6px; color:var(--dim)}
+#pwdErr{color:var(--danger); font-size:.76rem; margin-top:9px; display:none; align-items:center; gap:7px}
+#pwdErr.show{display:flex}
+.shake{animation:shake .45s}
+@keyframes shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-9px)}40%{transform:translateX(9px)}60%{transform:translateX(-6px)}80%{transform:translateX(6px)}}
+.modal .tip{margin-top:10px; font-size:.7rem; color:var(--dim)}
+.modal .tip b{color:var(--neon)}
+/* ---------- toasts & voices ---------- */
+#toastWrap{position:fixed; top:14px; left:50%; transform:translateX(-50%); z-index:80; display:flex; flex-direction:column; gap:8px; width:min(460px,94vw); pointer-events:none}
+.toast{
+  padding:11px 15px; border-radius:12px; font-size:.82rem; background:var(--panel); border:1px solid var(--line);
+  box-shadow:0 0 22px rgba(0,240,255,.18); backdrop-filter:blur(8px); animation:pop .2s ease; text-align:center;
+}
+.toast.err{border-color:rgba(255,91,110,.55); box-shadow:0 0 22px rgba(255,91,110,.25)}
+.toast.ok{border-color:rgba(49,242,167,.55); box-shadow:0 0 22px rgba(49,242,167,.25)}
+.toast.warn{border-color:rgba(255,209,102,.55); box-shadow:0 0 22px rgba(255,209,102,.25)}
+#voiceBar{
+  position:fixed; bottom:14px; left:50%; transform:translateX(-50%); z-index:80; display:none;
+  max-width:min(560px,94vw); padding:10px 16px; border-radius:12px; text-align:center;
+  background:var(--panel); border:1px solid rgba(178,107,255,.5); box-shadow:0 0 24px rgba(178,107,255,.3);
+  font-size:.82rem; backdrop-filter:blur(8px); animation:pop .25s ease;
+}
+#voiceBar .fl{font-size:1.05rem; margin-right:8px}
+#voiceBar.on{display:block}
+footer{text-align:center; font-size:.7rem; color:var(--dim); padding:8px 0 16px; line-height:1.7}
+footer b{color:var(--neon)}
+@media (max-width:600px){
+  .msg{max-width:94%}
+  #msgs{max-height:52vh}
+  .stats-grid{grid-template-columns:repeat(2,1fr)}
+  header{padding:10px 12px}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo">
+      <div class="cube">⚡</div>
+      <div>
+        <h1>NEON CHAT VR</h1>
+        <small>password-protected · autosave · local</small>
+      </div>
+    </div>
+    <div class="hdr-right">
+      <span class="pill"><span class="dot" id="autosaveDot"></span> AUTOSAVE ON — LOCAL</span>
+      <button class="btn icon" id="muteBtn" title="AI voices on/off">🔊</button>
+      <button class="btn icon ghost" id="guideBtn" title="Buksan ang step-by-step guide">📖 Guide</button>
+    </div>
+  </header>
+
+  <main>
+    <!-- ================= CHAT ================= -->
+    <section class="glass chat" id="tiltWrap">
+      <div class="chat-head">
+        <span class="blink"></span>
+        <b># neon-room</b>
+        <span class="hint">👆 i-click ang kahit anong message (sayo man o kay AI) para i-ban/delete — may password na hinihingi</span>
+      </div>
+
+      <div id="msgs" aria-live="polite"></div>
+
+      <form id="chatForm" autocomplete="off">
+        <input id="msgInput" type="text" placeholder="Mag-type ng message o i-paste ang link (website / game / kahit ano)…" maxlength="2000">
+        <button class="btn primary" type="submit" id="sendBtn">➤ Send</button>
+      </form>
+      <div class="input-note">
+        💡 Kapag may <b>link</b> ang na-send mo (website, game, o kahit ano), magkakaroon ito ng <b>🌐 Publish Web</b> button — may <b>∞ likes, views, shares, comments</b> at <b>Gamers/Players Tool</b> kapag game o website ang link.
+      </div>
+    </section>
+
+    <!-- ================= SIDEBAR ================= -->
+    <aside class="glass">
+      <div class="tabs" id="tabbar">
+        <button class="tab active" data-tab="saved">💬 Chat History</button>
+        <button class="tab" data-tab="deleted">🗑 Delete History</button>
+        <button class="tab" data-tab="published">🌐 Published</button>
+        <button class="tab" data-tab="stats">📊 AI Stats</button>
+      </div>
+
+      <!-- saved -->
+      <div class="panel active" id="panel-saved">
+        <h3>💬 Saved Messages <span class="cnt" id="cntSaved">0</span></h3>
+        <div class="hist" id="savedList"></div>
+        <p class="privacy-note">🗑 May <b>delete</b> sa gilid ng bawat chat history item. Kapag na-click: <i>“Are you sure you want to delete your recent or past message?”</i> → Yes → hihingi ang private password mo.</p>
+      </div>
+
+      <!-- deleted -->
+      <div class="panel" id="panel-deleted">
+        <h3>🗑 Delete History (Evidence) <span class="cnt" id="cntDeleted">0</span></h3>
+        <div class="hist" id="deletedList"></div>
+        <p class="privacy-note">🧾 Evidence ito ng mga na-delete — <b>permanenteng nakasave locally</b> kahit isara mo nang paulit-ulit ang browser. ♻️ Retrieve = babalik sa chat (password ulit ang hinihingi).</p>
+      </div>
+
+      <!-- published -->
+      <div class="panel" id="panel-published">
+        <h3>🌐 Published Links <span class="cnt" id="cntPublished">0</span></h3>
+        <div class="hist" id="publishedList"></div>
+        <p class="privacy-note">⚠️ Kung <b>mali</b> ang password sa publish, <b>ma-publish at masasave pa rin</b> ang link pero magiging <b>🔒 LOCKED</b> na — hindi na ito made-delete kahit kailan. Kung tama ang password, normally naka-save at pwedeng i-delete may evidence pa rin.</p>
+      </div>
+
+      <!-- stats -->
+      <div class="panel" id="panel-stats">
+        <h3>📊 AI Playlist Stats <span class="cnt" id="cntPlaylists">0</span></h3>
+        <div class="stats-grid">
+          <div class="scard c1"><b id="stTotalMsg">0</b><span>Text Messages</span></div>
+          <div class="scard c5"><b id="stLinks">0</b><span>Links Inserted</span></div>
+          <div class="scard c3"><b id="stSaved">0</b><span>Saved (Chat)</span></div>
+          <div class="scard c4"><b id="stDeleted">0</b><span>Deleted History</span></div>
+          <div class="scard c2"><b id="stPublished">0</b><span>Published Links</span></div>
+          <div class="scard c6"><b id="stPlaylists">0</b><span>Total Playlists</span></div>
+        </div>
+        <div class="bar-wrap" id="bars"></div>
+        <h3 style="margin-top:6px">🔑 Password Events</h3>
+        <div class="events" id="eventLog"></div>
+        <label class="switchrow">
+          <span class="switch"><input type="checkbox" id="revealToggle"><span class="sl"></span></span>
+          Ilagay ang password ko sa history logs (nakikita lang sa device na ito)
+        </label>
+        <div class="privacy-note">
+          🔒 <b>Privacy:</b> ang password ay hindi nakasulat na plain text sa code — <b>SHA-256 hash</b> lang ang naka-embed, kaya ikaw lang ang nakakaalam nito. Walang server, walang online database — <b>localStorage</b> lang ng browser mo ang ginagamit (autosave + permanent).
+        </div>
+        <button class="btn danger" id="wipeBtn" style="justify-content:center">🧹 Reset Local Data (Wipe All)</button>
+      </div>
+    </aside>
+  </main>
+
+  <footer>
+    ⚡ NEON CHAT VR — static HTML app · walang server · lahat ng data ay <b>locally &amp; permanently saved</b> sa localStorage ng browser mo<br>
+    📖 Para sa step-by-step process ng pag-delete at pag-retrieve: buksan ang <b>delete-retrieve-guide.html</b>
+  </footer>
+</div>
+
+<!-- ================= MODALS ================= -->
+<div class="overlay" id="dlgConfirm">
+  <div class="modal">
+    <h2 id="confTitle">⚠️ Confirm</h2>
+    <p id="confBody"></p>
+    <div class="preview" id="confPreview" style="display:none"></div>
+    <div class="row">
+      <button class="btn danger" id="confYes">Yes</button>
+      <button class="btn ghost" id="confNo">No</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="dlgPwd">
+  <div class="modal" id="pwdModal">
+    <h2>🔑 Confirm your password</h2>
+    <p id="pwdWhy">Ilagay ang private password mo para ituloy ang action na ito.</p>
+    <div class="pwd-wrap">
+      <input id="pwdInput" type="password" placeholder="••••••••" autocomplete="off">
+      <button type="button" id="pwdEye" title="Ipakita / itago">👁</button>
+    </div>
+    <div id="pwdErr">❌ <span id="pwdErrText">Mali ang password.</span></div>
+    <div class="row">
+      <button class="btn primary ok" id="pwdOk">✔ Confirm</button>
+      <button class="btn ghost" id="pwdCancel">✖ Cancel</button>
+    </div>
+    <p class="tip">🔒 <b>Ikaw lang ang nakakaalam ng password na ito.</b> Kung mali ito sa pag-ban/delete: <b>cancelled — hindi masasave, kahit mag-refresh ka pa</b> (may AI voices sa iba’t ibang languages). Kung mali sa publish: <b>ma-publish pa rin ang link pero LOCKED na (hindi na made-delete)</b>.</p>
+  </div>
+</div>
+
+<div id="toastWrap"></div>
+<div id="voiceBar"><span class="fl" id="voiceFlag">🌐</span><span id="voiceText"></span></div>
+<script>
+"use strict";
+/* ============================================================
+   NEON CHAT VR — engine
+   Password: SHA-256 hashed (hindi plain text sa code) — ikaw lang ang may alam.
+   Storage: localStorage lang — walang server, permanent locally.
+   ============================================================ */
+
+/* ---------- SHA-256 (verified vs Python hashlib) ---------- */
+function sha256(ascii) {
+  function rightRotate(value, amount) { return (value >>> amount) | (value << (32 - amount)); }
+  var mathPow = Math.pow;
+  var maxWord = mathPow(2, 32);
+  var result = "";
+  var words = [];
+  var asciiBitLength = ascii.length * 8;
+  var hash = sha256.h = sha256.h || [];
+  var k = sha256.k = sha256.k || [];
+  var primeCounter = k.length;
+  var isComposite = {};
+  var i, j, candidate;
+  for (candidate = 2; primeCounter < 64; candidate++) {
+    if (!isComposite[candidate]) {
+      for (i = 0; i < 313; i += candidate) isComposite[i] = candidate;
+      hash[primeCounter] = (mathPow(candidate, 0.5) * maxWord) | 0;
+      k[primeCounter++] = (mathPow(candidate, 1 / 3) * maxWord) | 0;
+    }
+  }
+  ascii += "\x80";
+  while (ascii.length % 64 - 56) ascii += "\x00";
+  for (i = 0; i < ascii.length; i++) {
+    j = ascii.charCodeAt(i);
+    if (j >> 8) return "";
+    words[i >> 2] |= j << ((3 - i) % 4) * 8;
+  }
+  words[words.length] = (asciiBitLength / maxWord) | 0;
+  words[words.length] = asciiBitLength;
+  for (j = 0; j < words.length;) {
+    var w = words.slice(j, j += 16);
+    var oldHash = hash.slice(0, 8);
+    var a = oldHash[0], b = oldHash[1], c = oldHash[2], d = oldHash[3];
+    var e = oldHash[4], f = oldHash[5], g = oldHash[6], h = oldHash[7];
+    for (i = 0; i < 64; i++) {
+      var wi;
+      if (i < 16) { wi = w[i]; }
+      else {
+        var w15 = w[i - 15], w2 = w[i - 2];
+        var s0 = rightRotate(w15, 7) ^ rightRotate(w15, 18) ^ (w15 >>> 3);
+        var s1 = rightRotate(w2, 17) ^ rightRotate(w2, 19) ^ (w2 >>> 10);
+        wi = (w[i - 16] + s0 + w[i - 7] + s1) | 0;
+        w[i] = wi;
+      }
+      var S1 = rightRotate(e, 6) ^ rightRotate(e, 11) ^ rightRotate(e, 25);
+      var ch = (e & f) ^ (~e & g);
+      var temp1 = (h + S1 + ch + k[i] + wi) | 0;
+      var S0 = rightRotate(a, 2) ^ rightRotate(a, 13) ^ rightRotate(a, 22);
+      var maj = (a & b) ^ (a & c) ^ (b & c);
+      var temp2 = (S0 + maj) | 0;
+      h = g; g = f; f = e;
+      e = (d + temp1) | 0;
+      d = c; c = b; b = a;
+      a = (temp1 + temp2) | 0;
+    }
+    oldHash[0] = (oldHash[0] + a) | 0;
+    oldHash[1] = (oldHash[1] + b) | 0;
+    oldHash[2] = (oldHash[2] + c) | 0;
+    oldHash[3] = (oldHash[3] + d) | 0;
+    oldHash[4] = (oldHash[4] + e) | 0;
+    oldHash[5] = (oldHash[5] + f) | 0;
+    oldHash[6] = (oldHash[6] + g) | 0;
+    oldHash[7] = (oldHash[7] + h) | 0;
+    hash = oldHash;
+  }
+  for (i = 0; i < 8; i++) {
+    for (j = 3; j >= 0; j--) {
+      var b2 = (hash[i] >> (j * 8)) & 255;
+      result += ((b2 >> 4).toString(16)) + ((b2 & 15).toString(16));
+    }
+  }
+  return result;
+}
+function hashUtf8(s) { return sha256(unescape(encodeURIComponent(s))); }
+var PASS_HASH = "a29011f5129206438a06973b1eb09ba3dacf2faef292dc7a271644736cf0b04a";
+function verifyPwd(pw) { return hashUtf8(String(pw)) === PASS_HASH; }
+
+/* ---------- helpers ---------- */
+function $(id) { return document.getElementById(id); }
+function esc(s) {
+  return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+function fmtTime(t) {
+  var d = new Date(t);
+  return d.toLocaleTimeString("en-PH", { hour: "2-digit", minute: "2-digit" }) + " · " +
+         d.toLocaleDateString("en-PH", { month: "short", day: "numeric" });
+}
+var URL_RE = /(https?:\/\/[^\s<]+|www\.[^\s<]+)/i;
+var GAME_WORDS = ["game", "games", "gaming", "gamer", "gamers", "player", "players", "play",
+  "steam", "roblox", "epicgames", "store.epicgames", "itch.io", "minecraft", "fortnite",
+  "valorant", "gacha", "mmorpg", "rpg", "esports", "riotgames", "battle", "arcade"];
+function isGameUrl(u) {
+  var s = String(u).toLowerCase();
+  for (var i = 0; i < GAME_WORDS.length; i++) { if (s.indexOf(GAME_WORDS[i]) !== -1) return true; }
+  return false;
+}
+function domainOf(u) {
+  try {
+    var url = new URL(u.indexOf("http") === 0 ? u : "https://" + u);
+    return url.hostname.replace(/^www\./, "");
+  } catch (e) { return String(u).slice(0, 40); }
+}
+
+/* ---------- state (localStorage = permanent local autosave) ---------- */
+var KEY = "neonchat_vr_v1";
+var state = { messages: [], deleted: [], published: [], events: [], draft: "", muted: false, revealLog: false };
+function loadState() {
+  try {
+    var raw = localStorage.getItem(KEY);
+    if (raw) {
+      var parsed = JSON.parse(raw);
+      for (var k in state) { if (parsed[k] !== undefined) state[k] = parsed[k]; }
+    }
+  } catch (e) { /* corrupted storage — start fresh */ }
+}
+function saveState() {
+  try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
+  var dot = $("autosaveDot");
+  dot.classList.add("saved-flash");
+  setTimeout(function () { dot.classList.remove("saved-flash"); }, 700);
+}
+
+/* ---------- toasts & voices ---------- */
+function toast(html, kind) {
+  var el = document.createElement("div");
+  el.className = "toast" + (kind ? " " + kind : "");
+  el.innerHTML = html;
+  $("toastWrap").appendChild(el);
+  setTimeout(function () { el.style.opacity = "0"; el.style.transition = "opacity .4s"; }, 3400);
+  setTimeout(function () { el.remove(); }, 3900);
+}
+var WRONG_LINES = [
+  { flag: "🇺🇸", lang: "en-US", text: "Cancelled. Your message was not saved. Even if you refresh, it will not be saved." },
+  { flag: "🇵🇭", lang: "fil-PH", text: "Kanselado. Ang iyong mensahe ay hindi na-save. Kahit i-refresh mo, hindi ito ma-save." },
+  { flag: "🇯🇵", lang: "ja-JP", text: "キャンセルされました。メッセージは保存されませんでした。更新しても保存されません。" },
+  { flag: "🇪🇸", lang: "es-ES", text: "Cancelado. Tu mensaje no fue guardado. Aunque actualices, no se guardará." },
+  { flag: "🇰🇷", lang: "ko-KR", text: "취소되었습니다. 메시지가 저장되지 않았습니다. 새로 고침해도 저장되지 않습니다." },
+  { flag: "🇨🇳", lang: "zh-CN", text: "已取消。你的消息未保存。即使刷新也不会保存。" }
+];
+var SAVED_LINES = [
+  { flag: "🇺🇸", lang: "en-US", text: "Password verified. Saved permanently to history." },
+  { flag: "🇵🇭", lang: "fil-PH", text: "Tama ang password. Permanenteng naka-save na sa history." }
+];
+var LOCKED_LINES = [
+  { flag: "🇺🇸", lang: "en-US", text: "Wrong password. Link published but locked forever. It can no longer be deleted." }
+];
+function pickVoice(lang) {
+  try {
+    var vs = window.speechSynthesis ? speechSynthesis.getVoices() : [];
+    for (var i = 0; i < vs.length; i++) { if (vs[i].lang && vs[i].lang.toLowerCase().indexOf(lang.slice(0, 2).toLowerCase()) === 0) return vs[i]; }
+  } catch (e) {}
+  return null;
+}
+function speakSeq(lines, idx) {
+  if (state.muted) return;
+  if (idx >= lines.length) {
+    setTimeout(function () { $("voiceBar").classList.remove("on"); }, 1200);
+    return;
+  }
+  var L = lines[idx];
+  $("voiceFlag").textContent = L.flag;
+  $("voiceText").textContent = " " + L.text;
+  $("voiceBar").classList.add("on");
+  if (!("speechSynthesis" in window)) {
+    setTimeout(function () { speakSeq(lines, idx + 1); }, 2600);
+    return;
+  }
+  try {
+    var u = new SpeechSynthesisUtterance(L.text);
+    var v = pickVoice(L.lang);
+    if (v) u.voice = v;
+    u.lang = L.lang;
+    u.rate = 0.95;
+    u.pitch = 1.05;
+    u.onend = function () { speakSeq(lines, idx + 1); };
+    u.onerror = function () { speakSeq(lines, idx + 1); };
+    speechSynthesis.speak(u);
+  } catch (e) {
+    setTimeout(function () { speakSeq(lines, idx + 1); }, 2600);
+  }
+}
+function speakWrong() { speakSeq(WRONG_LINES, 0); }
+function speakSaved() { speakSeq(SAVED_LINES, 0); }
+function speakLocked() { speakSeq(LOCKED_LINES, 0); }
+try {
+  if ("speechSynthesis" in window) speechSynthesis.onvoiceschanged = function () { speechSynthesis.getVoices(); };
+} catch (e) {}
+
+/* ---------- modal state machine ---------- */
+var pendingAction = null; // {type, onYes} after confirm ; password stage reads pendingPwd
+var pendingPwd = null;    // {action, why, onSubmit(ok, pw) -> bool shouldClose}
+function openConfirm(cfg) {
+  $("confTitle").innerHTML = cfg.title;
+  $("confBody").innerHTML = cfg.body;
+  var pv = $("confPreview");
+  if (cfg.preview) { pv.style.display = "block"; pv.innerHTML = cfg.preview; } else { pv.style.display = "none"; }
+  $("confYes").textContent = cfg.yesLabel || "Yes";
+  pendingAction = cfg;
+  $("dlgConfirm").classList.add("show");
+}
+function closeConfirm() { $("dlgConfirm").classList.remove("show"); pendingAction = null; }
+function openPassword(cfg) {
+  pendingPwd = cfg;
+  $("pwdWhy").textContent = cfg.why;
+  $("pwdInput").value = "";
+  $("pwdErr").classList.remove("show");
+  $("pwdInput").type = "password";
+  $("pwdEye").textContent = "👁";
+  $("dlgPwd").classList.add("show");
+  setTimeout(function () { $("pwdInput").focus(); }, 60);
+}
+function closePwd() { $("dlgPwd").classList.remove("show"); pendingPwd = null; }
+function wrongPasswordFeedback() {
+  $("pwdErrText").textContent = "Mali ang password — CANCELLED. Hindi masasave kahit i-refresh mo. (AI voices: iba’t ibang languages)";
+  $("pwdErr").classList.add("show");
+  var m = $("pwdModal");
+  m.classList.remove("shake");
+  void m.offsetWidth;
+  m.classList.add("shake");
+  speakWrong();
+  toast("❌ Mali ang password — <b>cancelled, hindi saved</b> kahit mag-refresh ka pa.", "err");
+}
+function logEvent(ok, action, pw) {
+  state.events.unshift({ t: Date.now(), ok: ok, action: action, pw: pw || null });
+  if (state.events.length > 60) state.events.length = 60;
+  saveState();
+  renderEvents();
+}
+$("confYes").addEventListener("click", function () {
+  var cfg = pendingAction;
+  closeConfirm();
+  if (cfg && cfg.onYes) cfg.onYes();
+});
+$("confNo").addEventListener("click", closeConfirm);
+$("pwdOk").addEventListener("click", submitPwd);
+$("pwdCancel").addEventListener("click", function () {
+  closePwd();
+  toast("✖ Cancelled ng user — walang nangyari.", "warn");
+});
+$("pwdInput").addEventListener("keydown", function (ev) { if (ev.key === "Enter") { ev.preventDefault(); submitPwd(); } });
+$("pwdEye").addEventListener("click", function () {
+  var inp = $("pwdInput");
+  if (inp.type === "password") { inp.type = "text"; $("pwdEye").textContent = "🙈"; }
+  else { inp.type = "password"; $("pwdEye").textContent = "👁"; }
+});
+function submitPwd() {
+  if (!pendingPwd) return;
+  var val = $("pwdInput").value;
+  var ok = verifyPwd(val);
+  logEvent(ok, pendingPwd.action, (ok && state.revealLog) ? val : null);
+  var shouldClose = pendingPwd.onSubmit(ok, val);
+  if (shouldClose) closePwd();
+  else $("pwdInput").value = "";
+}
+
+/* ---------- AI reply engine (local, Taglish) ---------- */
+function aiReply(userText) {
+  var s = userText.toLowerCase();
+  if (/^(hi|hello|kumusta|kamusta|yo|hey)\b/.test(s))
+    return "Kumusta! 🤖 Ako si NEON AI. Lahat ng messages mo ay auto-saved locally. Subukan mong i-click ang kahit anong message — sakin man o sayo — para sa ban/delete flow na may password!";
+  if (s.indexOf("salamat") !== -1 || s.indexOf("thank") !== -1)
+    return "Walang anuman! 💜 Remember: ikaw lang ang may alam ng password mo — kaya ikaw lang din ang pwedeng mag-delete o mag-retrieve.";
+  if (s.indexOf("password") !== -1)
+    return "🔒 Ang password ay naka-hash lang sa code (SHA-256) — hindi ko kayang basahin, at walang ibang nakakaalam kundi ikaw. Kung mali ang lagay mo: cancelled, hindi masasave kahit mag-refresh ka pa. Kung tama: permanenteng saved sa history.";
+  if (s.indexOf("delete") !== -1 || s.indexOf("ban") !== -1)
+    return "🗑 Ganito ang flow: i-click ang message → “Are you sure you want to permanently ban or not your text or even message?” → Yes → password. Kung tama, mapupunta ito sa Delete History bilang evidence — permanent locally. Pwede mo pa rin i- Retrieve gamit ang ♻️ button.";
+  if (s.indexOf("link") !== -1 || s.indexOf("publish") !== -1 || s.indexOf("http") !== -1 || s.indexOf("www") !== -1)
+    return "🌐 I-send ang link (website, game, o kahit ano) tapos pindutin ang 🌐 Publish Web button — magge-generate ako ng ∞ likes, views, shares at comments, plus Gamers/Players Tool kung game or website ang link! Reminder lang: kung mali ang password sa publish, ma-publish pa rin siya pero LOCKED na (hindi na made-delete).";
+  if (s.indexOf("retrieve") !== -1 || s.indexOf("ibalik") !== -1)
+    return "♻️ Sa Delete History tab, pindutin ang ♻️ Retrieve sa item — hihingi ang password mo, tapos babalik ang message sa chat. Lahat permanenteng locally saved.";
+  var pool = [
+    "Noted! 📝 Auto-saved na yan sa chat history mo — kahit isara mo ang browser, nandiyan pa rin.",
+    "Interesting! 🤖 Kapag gusto mo itong burahin, i-click lang ang message at ilagay ang private password mo.",
+    "Sige! 💾 Autosave ON — lahat ng messages at links ay permanenteng locally saved, may evidence pa sa Delete History.",
+    "Got it! 🌐 Tip: pwede kang mag-paste ng link dito at i-publish para sa infinity stats!",
+    "Wow, interesting yan! ✨ Gusto mo bang i-ban ang message na ito mamaya? I-click lang siya — password ang sagot. 😄"
+  ];
+  return pool[Math.floor(Math.random() * pool.length)];
+}
+function buildSuggestion() {
+  var c = computeStats();
+  return "🤖 AI Suggestion · Playlist updated — Total playlists: " + c.playlists +
+    " (💬 Text: " + c.text + " · 🌐 Links: " + c.links + " · 💾 Saved: " + c.saved + " · 🗑 Deleted: " + c.deleted + ")";
+}
+
+/* ---------- chat actions ---------- */
+function pushMsg(type, text, url, caption) {
+  var m = { id: uid(), type: type, text: text, url: url || null, caption: caption || null, time: Date.now() };
+  state.messages.push(m);
+  saveState();
+  renderAll();
+  return m;
+}
+function pushSystem(text) {
+  state.messages.push({ id: uid(), type: "system", text: text, time: Date.now() });
+  saveState();
+  renderAll();
+}
+function sendText(raw) {
+  var t = raw.trim();
+  if (!t) return;
+  var match = t.match(URL_RE);
+  if (match) {
+    var url = match[0];
+    var caption = t.replace(url, "").trim();
+    pushMsg("link", t, url, caption);
+    pushSystem("🤖 AI: Nakita ko ang link na <b>" + esc(domainOf(url)) + "</b>! Pindutin ang 🌐 Publish Web sa bubble para sa ∞ stats." );
+    pushSystem(buildSuggestion());
+    setTimeout(function () { pushMsg("ai", aiReply(t)); pushSystem(buildSuggestion()); }, 800);
+  } else {
+    pushMsg("user", t);
+    pushSystem(buildSuggestion());
+    setTimeout(function () { pushMsg("ai", aiReply(t)); pushSystem(buildSuggestion()); }, 800);
+  }
+}
+
+/* ---------- flows: ban / delete / retrieve / publish ---------- */
+function startBan(id) {
+  var m = findMsg(id);
+  if (!m) return;
+  openConfirm({
+    title: "⚠️ Ban this message?",
+    body: "Are you sure you want to permanently ban or not your text or even message?",
+    preview: esc(m.text),
+    yesLabel: "Yes, Ban",
+    onYes: function () {
+      openPassword({
+        action: "ban",
+        why: "Ban/Delete ng message — ikaw lang ang may alam ng password na ito (privacy).",
+        onSubmit: function (ok) {
+          if (ok) {
+            removeToDeleted(id);
+            pushSystem("🔑 Password verified ✓ — <b>permanently saved to Delete History</b> (evidence).");
+            pushSystem(buildSuggestion());
+            speakSaved();
+            toast("✅ Tama ang password — na-ban at nasa <b>Delete History</b> na bilang evidence (permanent locally).", "ok");
+            return true;
+          }
+          wrongPasswordFeedback();
+          return false;
+        }
+      });
+    }
+  });
+}
+function startDeleteSaved(id) {
+  var m = findMsg(id);
+  if (!m) return;
+  openConfirm({
+    title: "🗑 Delete from Chat History?",
+    body: "Are you sure you want to delete your recent or past message?",
+    preview: esc(m.text),
+    yesLabel: "Yes, Delete",
+    onYes: function () {
+      openPassword({
+        action: "delete",
+        why: "Delete ng recent/past message sa chat history — private password lang ang pwede.",
+        onSubmit: function (ok) {
+          if (ok) {
+            removeToDeleted(id);
+            pushSystem("🔑 Password verified ✓ — deleted, may <b>evidence sa Delete History</b> (permanent locally).");
+            pushSystem(buildSuggestion());
+            speakSaved();
+            toast("✅ Tama ang password — deleted! Evidence: <b>Delete History</b> ♻️ Retrieve para ibalik.", "ok");
+            return true;
+          }
+          wrongPasswordFeedback();
+          return false;
+        }
+      });
+    }
+  });
+}
+function startRetrieve(id) {
+  var d = null;
+  for (var i = 0; i < state.deleted.length; i++) { if (state.deleted[i].id === id) { d = state.deleted[i]; break; } }
+  if (!d) return;
+  openConfirm({
+    title: "♻️ Retrieve message?",
+    body: "Are you sure you want to retrieve this deleted message back to your chat? (Password ang hinihingi — retrieval lang ang bubura ng evidence.)",
+    preview: esc(d.text),
+    yesLabel: "Yes, Retrieve",
+    onYes: function () {
+      openPassword({
+        action: "retrieve",
+        why: "Retrieve ng deleted message pabalik sa chat — kailangan ng private password.",
+        onSubmit: function (ok) {
+          if (ok) {
+            state.deleted = state.deleted.filter(function (x) { return x.id !== id; });
+            state.messages.push({ id: uid(), type: d.type, text: d.text, url: d.url, caption: d.caption, time: Date.now() });
+            saveState();
+            pushSystem("♻️ Retrieved back to chat — <b>permanent locally</b>.");
+            pushSystem(buildSuggestion());
+            renderAll();
+            speakSaved();
+            toast("✅ Tama ang password — nasa chat na ulit ang message!", "ok");
+            return true;
+          }
+          wrongPasswordFeedback();
+          return false;
+        }
+      });
+    }
+  });
+}
+function startPublish(id) {
+  var m = findMsg(id);
+  if (!m || !m.url) return;
+  openConfirm({
+    title: "🚀 Publish Web",
+    body: "Are you agree to publish?<br><small style='color:#8fa3c8'>Pag na-publish: ∞ likes · ∞ views · ∞ shares · ∞ comments + Gamers/Players Tool kung game o website ang link. Tatanungin ang private password mo.</small>",
+    preview: esc(m.url),
+    yesLabel: "Yes, Publish",
+    onYes: function () {
+      openPassword({
+        action: "publish",
+        why: "Publish ng link — kung TAMA ang password: naka-save at pwedeng i-delete may evidence. Kung MALI: ma-publish pa rin pero 🔒 LOCKED na (hindi na made-delete).",
+        onSubmit: function (ok) {
+          state.published.unshift({
+            id: uid(), url: m.url, kind: isGameUrl(m.url) ? "game" : "web",
+            locked: !ok, time: Date.now()
+          });
+          saveState();
+          renderAll();
+          if (ok) {
+            pushSystem("🔑 Password verified ✓ — published & saved (deletible may evidence).");
+            pushSystem(buildSuggestion());
+            speakSaved();
+            toast("🚀 Published! ∞ likes · views · shares · comments — nasa <b>Published</b> tab na (deletible).", "ok");
+          } else {
+            pushSystem("❌ Mali ang password — published pa rin pero <b>🔒 LOCKED forever</b> (hindi na made-delete).");
+            pushSystem(buildSuggestion());
+            speakLocked();
+            toast("⚠️ Mali ang password — <b>na-publish pa rin</b> ang link pero 🔒 LOCKED na: hindi na ito made-delete kahit kailan.", "warn");
+          }
+          return true;
+        }
+      });
+    }
+  });
+}
+function startDeletePublished(id) {
+  var p = null;
+  for (var i = 0; i < state.published.length; i++) { if (state.published[i].id === id) { p = state.published[i]; break; } }
+  if (!p) return;
+  if (p.locked) {
+    toast("🔒 LOCKED ito — mali ang password noong publish kaya hindi na ito pwedeng i-delete kahit kailan.", "err");
+    return;
+  }
+  openConfirm({
+    title: "🗑 Delete published link?",
+    body: "Are you sure you want to delete this published link? (May evidence pa rin ito sa Delete History.)",
+    preview: esc(p.url),
+    yesLabel: "Yes, Delete",
+    onYes: function () {
+      openPassword({
+        action: "delete-published",
+        why: "Delete ng published link — private password lang ang pwede.",
+        onSubmit: function (ok) {
+          if (ok) {
+            state.published = state.published.filter(function (x) { return x.id !== id; });
+            state.deleted.unshift({ id: uid(), type: "link", text: "[Published link] " + p.url, url: p.url, time: Date.now(), deletedTime: Date.now() });
+            saveState();
+            pushSystem("🔑 Password verified ✓ — published link deleted, may <b>evidence sa Delete History</b>.");
+            pushSystem(buildSuggestion());
+            renderAll();
+            speakSaved();
+            toast("✅ Deleted ang published link — evidence sa <b>Delete History</b>.", "ok");
+            return true;
+          }
+          wrongPasswordFeedback();
+          return false;
+        }
+      });
+    }
+  });
+}
+function findMsg(id) {
+  for (var i = 0; i < state.messages.length; i++) { if (state.messages[i].id === id) return state.messages[i]; }
+  return null;
+}
+function removeToDeleted(id) {
+  var m = findMsg(id);
+  if (!m) return;
+  state.messages = state.messages.filter(function (x) { return x.id !== id; });
+  m.deletedTime = Date.now();
+  state.deleted.unshift(m);
+  saveState();
+  renderAll();
+}
+
+/* ---------- wipe all ---------- */
+$("wipeBtn").addEventListener("click", function () {
+  openConfirm({
+    title: "🧹 Reset Local Data?",
+    body: "Buburahin LAHAT ng locally saved data — messages, chat history, delete history, published links at password events. <b>Permanent ito.</b> Magpatuloy?",
+    preview: null,
+    yesLabel: "Yes, Wipe All",
+    onYes: function () {
+      openPassword({
+        action: "wipe",
+        why: "Wipe-all ng local data — kailangan ng private password (privacy mo ito).",
+        onSubmit: function (ok) {
+          if (ok) {
+            try { localStorage.removeItem(KEY); } catch (e) {}
+            location.reload();
+            return true;
+          }
+          wrongPasswordFeedback();
+          return false;
+        }
+      });
+    }
+  });
+});
+
+/* ---------- rendering ---------- */
+function renderMsgs() {
+  var box = $("msgs");
+  var html = "";
+  for (var i = 0; i < state.messages.length; i++) {
+    var m = state.messages[i];
+    if (m.type === "system") {
+      html += '<div class="msg system">' + m.text + "</div>";
+    } else if (m.type === "link") {
+      var dom = esc(domainOf(m.url));
+      html += '<div class="msg ai msg-link" data-id="' + m.id + '" title="I-click para i-ban/delete">' +
+        '<div class="banme">✕</div>' +
+        '<div class="who">🔗 LINK · ' + dom + '<span class="t">' + fmtTime(m.time) + "</span></div>" +
+        "<div>" + esc(m.text) + "</div>" +
+        '<div class="linkrow">' +
+          '<a class="urlchip" href="' + esc(m.url.indexOf("http") === 0 ? m.url : "https://" + m.url) + '" target="_blank" rel="noopener">↗ ' + esc(m.url) + "</a>" +
+          '<button class="btn publishBtn" data-id="' + m.id + '">🌐 Publish Web</button>' +
+        "</div></div>";
+    } else if (m.type === "user") {
+      html += '<div class="msg user" data-id="' + m.id + '" title="I-click para i-ban/delete">' +
+        '<div class="banme">✕</div>' +
+        '<div class="who">IKAW <span class="t">' + fmtTime(m.time) + "</span></div>" +
+        "<div>" + esc(m.text) + "</div></div>";
+    } else {
+      html += '<div class="msg ai" data-id="' + m.id + '" title="I-click para i-ban/delete">' +
+        '<div class="banme">✕</div>' +
+        '<div class="who">🤖 NEON AI <span class="t">' + fmtTime(m.time) + "</span></div>" +
+        "<div>" + esc(m.text) + "</div></div>";
+    }
+  }
+  box.innerHTML = html;
+  box.scrollTop = box.scrollHeight;
+}
+function renderSaved() {
+  var list = state.messages.filter(function (m) { return m.type !== "system"; });
+  $("cntSaved").textContent = list.length;
+  var html = "";
+  for (var i = list.length - 1; i >= 0; i--) {
+    var m = list[i];
+    var ico = m.type === "link" ? "🔗" : (m.type === "user" ? "🙂" : "🤖");
+    html += '<div class="hitem"><span class="ico">' + ico + '</span><div class="meta"><div class="txt">' + esc(m.text.slice(0, 80)) +
+      '</div><div class="when">' + fmtTime(m.time) + "</div></div>" +
+      '<button class="btn icon del danger" data-del="' + m.id + '" title="Delete (password required)">🗑</button></div>';
+  }
+  $("savedList").innerHTML = html || '<div class="privacy-note">Wala pang messages. Mag-type sa chat! 💬</div>';
+}
+function renderDeleted() {
+  $("cntDeleted").textContent = state.deleted.length;
+  var html = "";
+  for (var i = 0; i < state.deleted.length; i++) {
+    var d = state.deleted[i];
+    html += '<div class="hitem"><span class="ico">🧾</span><div class="meta"><div class="txt">' + esc(d.text.slice(0, 70)) +
+      '</div><div class="when">deleted: ' + fmtTime(d.deletedTime || d.time) + "</div></div>" +
+      '<button class="btn icon del ok" data-ret="' + d.id + '" title="Retrieve (password required)">♻️</button></div>';
+  }
+  $("deletedList").innerHTML = html || '<div class="privacy-note">Walang laman — malinis pa ang chat mo. 🧼</div>';
+}
+function renderPublished() {
+  $("cntPublished").textContent = state.published.length;
+  var html = "";
+  for (var i = 0; i < state.published.length; i++) {
+    var p = state.published[i];
+    html += '<div class="pcard' + (p.locked ? " locked" : "") + '"><div class="top">' +
+      '<span class="domain">🌐 ' + esc(domainOf(p.url)) + "</span>" +
+      '<span class="badge ' + (p.kind === "game" ? "game" : "web") + '">' + (p.kind === "game" ? "🎮 Gamers/Players Tool" : "🖥 Website Tool") + "</span>" +
+      (p.locked ? '<span class="badge lock">🔒 Locked (mali ang password)</span>' : "") +
+      "</div>" +
+      '<div class="infin"><div>❤️<b>∞</b>Likes</div><div>👁<b>∞</b>Views</div><div>🔁<b>∞</b>Shares</div><div>💬<b>∞</b>Comments</div></div>' +
+      '<div class="when" style="font-size:.64rem;color:var(--dim)">published: ' + fmtTime(p.time) + ' · <a href="' + esc(p.url.indexOf("http") === 0 ? p.url : "https://" + p.url) + '" target="_blank" rel="noopener" style="color:var(--warn)">open link ↗</a></div>' +
+      '<div style="display:flex;gap:8px"><button class="btn danger" data-delpub="' + p.id + '" style="flex:1;justify-content:center"' + (p.locked ? " disabled title=\"LOCKED — hindi na made-delete\"" : "") + ">🗑 Delete" + (p.locked ? " 🔒" : "") + "</button></div></div>";
+  }
+  $("publishedList").innerHTML = html || '<div class="privacy-note">Wala pang published links. Mag-send ng link sa chat tapos pindutin ang 🌐 Publish Web!</div>';
+}
+function computeStats() {
+  var saved = 0, text = 0, links = 0;
+  for (var i = 0; i < state.messages.length; i++) {
+    var m = state.messages[i];
+    if (m.type === "system") continue;
+    saved++;
+    if (m.type === "link") links++; else text++;
+  }
+  var deleted = state.deleted.length;
+  var published = state.published.length;
+  return { saved: saved, text: text, links: links, deleted: deleted, published: published, playlists: text + links + saved + deleted };
+}
+function renderStats() {
+  var c = computeStats();
+  $("stTotalMsg").textContent = c.text;
+  $("stLinks").textContent = c.links;
+  $("stSaved").textContent = c.saved;
+  $("stDeleted").textContent = c.deleted;
+  $("stPublished").textContent = c.published;
+  $("stPlaylists").textContent = c.playlists;
+  $("cntPlaylists").textContent = c.playlists;
+  var rows = [
+    { lbl: "💬 Text", v: c.text, col: "var(--neon)" },
+    { lbl: "🌐 Links", v: c.links, col: "var(--warn)" },
+    { lbl: "💾 Saved", v: c.saved, col: "var(--ok)" },
+    { lbl: "🗑 Deleted", v: c.deleted, col: "var(--hot)" },
+    { lbl: "📤 Published", v: c.published, col: "var(--neon2)" }
+  ];
+  var max = 1;
+  for (var i = 0; i < rows.length; i++) { if (rows[i].v > max) max = rows[i].v; }
+  var html = "";
+  for (i = 0; i < rows.length; i++) {
+    var pct = Math.round(rows[i].v / max * 100);
+    html += '<div class="bar-row"><span class="lbl">' + rows[i].lbl + '</span><div class="bar"><i style="width:' + pct + "%;background:" + rows[i].col + ';box-shadow:0 0 8px ' + rows[i].col + '"></i></div><span>' + rows[i].v + "</span></div>";
+  }
+  $("bars").innerHTML = html;
+}
+function renderEvents() {
+  var html = "";
+  for (var i = 0; i < state.events.length; i++) {
+    var ev = state.events[i];
+    var act = ev.action;
+    var pwShow = ev.pw ? esc(ev.pw) : "•••••••• (private)";
+    html += '<div class="ev' + (ev.ok ? "" : " bad") + '">' + (ev.ok ? "🔑 Password verified" : "❌ Wrong password") +
+      " — <b>" + esc(act) + "</b><div class='m'>" + fmtTime(ev.t) + " · password: " + pwShow + "</div></div>";
+  }
+  $("eventLog").innerHTML = html || '<div class="privacy-note">Wala pang password events.</div>';
+}
+function renderAll() { renderMsgs(); renderSaved(); renderDeleted(); renderPublished(); renderStats(); renderEvents(); }
+
+/* ---------- event delegation ---------- */
+$("msgs").addEventListener("click", function (ev) {
+  var pub = ev.target.closest(".publishBtn");
+  if (pub) { ev.stopPropagation(); startPublish(pub.getAttribute("data-id")); return; }
+  var a = ev.target.closest("a");
+  if (a) return;
+  var b = ev.target.closest(".msg");
+  if (b && !b.classList.contains("system")) startBan(b.getAttribute("data-id"));
+});
+$("savedList").addEventListener("click", function (ev) {
+  var d = ev.target.closest("[data-del]");
+  if (d) startDeleteSaved(d.getAttribute("data-del"));
+});
+$("deletedList").addEventListener("click", function (ev) {
+  var r = ev.target.closest("[data-ret]");
+  if (r) startRetrieve(r.getAttribute("data-ret"));
+});
+$("publishedList").addEventListener("click", function (ev) {
+  var d = ev.target.closest("[data-delpub]");
+  if (d) startDeletePublished(d.getAttribute("data-delpub"));
+});
+
+/* ---------- tabs ---------- */
+$("tabbar").addEventListener("click", function (ev) {
+  var t = ev.target.closest(".tab");
+  if (!t) return;
+  var tabs = document.querySelectorAll(".tab");
+  for (var i = 0; i < tabs.length; i++) tabs[i].classList.remove("active");
+  t.classList.add("active");
+  var panels = document.querySelectorAll(".panel");
+  for (i = 0; i < panels.length; i++) panels[i].classList.remove("active");
+  $("panel-" + t.getAttribute("data-tab")).classList.add("active");
+});
+
+/* ---------- chat form + draft autosave ---------- */
+var draftTimer = null;
+$("msgInput").addEventListener("input", function () {
+  clearTimeout(draftTimer);
+  draftTimer = setTimeout(function () {
+    state.draft = $("msgInput").value;
+    saveState();
+  }, 250);
+});
+$("chatForm").addEventListener("submit", function (ev) {
+  ev.preventDefault();
+  var v = $("msgInput").value;
+  $("msgInput").value = "";
+  state.draft = "";
+  saveState();
+  sendText(v);
+});
+
+/* ---------- mute / reveal / guide ---------- */
+$("muteBtn").addEventListener("click", function () {
+  state.muted = !state.muted;
+  $("muteBtn").textContent = state.muted ? "🔇" : "🔊";
+  if (state.muted) { try { speechSynthesis.cancel(); } catch (e) {} $("voiceBar").classList.remove("on"); }
+  saveState();
+  toast(state.muted ? "🔇 AI voices OFF" : "🔊 AI voices ON", "warn");
+});
+$("revealToggle").addEventListener("change", function () {
+  state.revealLog = $("revealToggle").checked;
+  saveState();
+  toast(state.revealLog
+    ? "👁 Password events: ipapakita na ang password sa logs (device na ito lang)."
+    : "🙈 Password events: naka-mask ang password sa logs.", "warn");
+});
+$("guideBtn").addEventListener("click", function () { location.href = "delete-retrieve-guide.html"; });
+
+/* ---------- VR tilt effect (desktop only) ---------- */
+(function () {
+  var el = $("tiltWrap");
+  if (window.matchMedia("(max-width: 960px)").matches || !window.matchMedia("(hover: hover)").matches) return;
+  el.addEventListener("mousemove", function (ev) {
+    var r = el.getBoundingClientRect();
+    var x = (ev.clientX - r.left) / r.width - 0.5;
+    var y = (ev.clientY - r.top) / r.height - 0.5;
+    el.style.transform = "rotateY(" + (x * 3).toFixed(2) + "deg) rotateX(" + (-y * 3).toFixed(2) + "deg)";
+  });
+  el.addEventListener("mouseleave", function () { el.style.transform = "none"; });
+})();
+
+/* ---------- init ---------- */
+loadState();
+$("msgInput").value = state.draft || "";
+$("muteBtn").textContent = state.muted ? "🔇" : "🔊";
+$("revealToggle").checked = !!state.revealLog;
+if (state.messages.length === 0) {
+  state.messages.push({ id: uid(), type: "ai", text: "Kumusta! 🤖 Welcome sa NEON CHAT VR! Lahat ng messages mo ay auto-saved locally — kahit i-refresh mo o isara mo ang browser, nandito pa rin. Subukan mo: mag-type ng message, o mag-paste ng link tapos i-publish!", time: Date.now() });
+  state.messages.push({ id: uid(), type: "system", text: "💾 Autosave ON · 👆 I-click ang kahit anong message (sayo o kay AI) para i-ban/delete — may private password na hinihingi. 🔑 Tama = permanently saved sa Delete History (evidence) · ❌ Mali = cancelled, hindi saved kahit mag-refresh.", time: Date.now() });
+  saveState();
+}
+renderAll();
+</script>
+</body>
+</html>
